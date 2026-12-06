@@ -1,47 +1,75 @@
 
-
-#[derive(Debug, Clone)]
-pub struct ColumnMetadata {
-    pub min_value: i32,
-    pub max_value: i32
+#[derive(Debug, Clone, PartialEq)]
+pub enum DataType {
+    Int32,
+    Int64,
+    Float64,
+    Utf8,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq)]
+pub enum Encoding {
+    Plain,
+    Rle,
+    BitPacked,
+    Dictionary,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ScalarValue {
+    Null,
+    Int32(i32),
+    Int64(i64),
+    Float64(f64),
+    Utf8(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ColumnSchema {
+    name: String,
+    data_type: DataType,
+    nullable: bool,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ZoneMap {
+    min: ScalarValue,
+    max: ScalarValue,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ColumnChunkMetadata {
+    offset: u64,
+    byte_len: u64,
+    encoding: Encoding,
+    null_count: u32,
+    zone_map: ZoneMap
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct RowGroupMetadata {
-    pub byte_offset: u64,
-    pub row_count: u32,
-    pub columns: Vec<ColumnMetadata>
+    num_rows: u32,
+    columns: Vec<ColumnChunkMetadata>,
 }
 
-#[derive(Debug)]
-pub struct Footer {
-    pub row_groups: Vec<RowGroupMetadata>
-}
-
-pub const MAGIC_BYTES: &str = "DBWIZ";
-
-#[derive(Debug)]
-pub struct Header {
-    magic_bytes: MAGIC_BYTES,
+#[derive(Debug, Clone, PartialEq)]
+struct Header {
+    magic_bytes: [u8; 5],
     version: u8,
-    row_group_count: u32
+    row_group_count: u64,
 }
 
-#[derive(Debug)]
-pub struct RowGroupView<'a> {
-    pub columns: Vec<ColumnChunkView<'a>>,
+#[derive(Debug, Clone, PartialEq)]
+pub struct Trailer {
+    footer_offset: u64,
+    footer_len: u32,
+    magic_bytes: [u8; 4],
 }
 
-#[derive(Debug)]
-pub struct ColumnChunkView<'a> {
-    pub compression_type: u8,
-    pub uncompressed_rows: u32,
-
-    pub bytes: &'a [u8]
-}
-
-#[derive(Debug, Clone)]
-pub struct ColumMetaData {
-    pub min_value: i32,
-    pub max_value: i32
+#[derive(Debug, Clone, PartialEq)]
+pub struct Footer {
+    total_rows: u64,
+    row_group_size: u32,
+    schemas: Vec<ColumnSchema>,
+    row_groups: Vec<RowGroupMetadata>,
 }
