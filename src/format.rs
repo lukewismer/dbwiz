@@ -528,6 +528,7 @@ mod tests {
             }],
         };
 
+        // Assert: Header equals 16 bytes.
         let mut buf = Vec::new();
         header.write_to(&mut buf).unwrap();
         assert_eq!(buf.len(), 16);
@@ -536,11 +537,12 @@ mod tests {
         footer.write_to(&mut buf).unwrap();
         let footer_len = (buf.len() as u64 - footer_offset) as u32;
 
+        // Assert: Trailer is 16 bytes long.
         let trailer = Trailer::new(footer_offset, footer_len);
         trailer.write_to(&mut buf).unwrap();
         assert_eq!(buf.len() as u64, footer_offset + footer_len as u64 + 16);
 
-        // Read back from Cursor
+        // Assert: Read back from cursor and make sure header, footer, and trailer are as expected.
         let mut cursor = Cursor::new(&buf);
         assert_eq!(Header::read_from(&mut cursor).unwrap(), header);
         assert_eq!(Footer::read_from(&mut cursor).unwrap(), footer);
