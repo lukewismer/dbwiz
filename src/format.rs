@@ -156,9 +156,9 @@ impl ScalarValue {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColumnSchema {
-    name: String,
-    data_type: DataType,
-    nullable: bool,
+    pub name: String,
+    pub data_type: DataType,
+    pub nullable: bool,
 }
 
 impl ColumnSchema {
@@ -229,11 +229,11 @@ impl ZoneMap {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColumnChunkMetadata {
-    offset: u64,
-    byte_len: u64,
-    encoding: Encoding,
-    null_count: u32,
-    zone_map: ZoneMap
+    pub offset: u64,
+    pub byte_len: u64,
+    pub encoding: Encoding,
+    pub null_count: u32,
+    pub zone_map: ZoneMap
 }
 
 impl ColumnChunkMetadata {
@@ -279,8 +279,8 @@ impl ColumnChunkMetadata {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct RowGroupMetadata {
-    num_rows: u32,
-    columns: Vec<ColumnChunkMetadata>,
+    pub num_rows: u32,
+    pub columns: Vec<ColumnChunkMetadata>,
 }
 
 impl RowGroupMetadata {
@@ -323,17 +323,15 @@ pub struct Header {
     pub magic_bytes: [u8; 5],
     pub version: u8,
     pub reserved: [u8; 2],
-    pub row_group_count: u64,
 }
 
 impl Header {
 
-    pub fn new(row_group_count: u64) -> Self {
+    pub fn new() -> Self {
         Header {
             magic_bytes: *HEADER_MAGIC_BYTES,
             version: FORMAT_VERSION,
             reserved: [0u8; 2],
-            row_group_count,
         }
     }
 
@@ -341,7 +339,6 @@ impl Header {
         out.write_all(&self.magic_bytes)?;
         out.write_all(&[self.version])?;
         out.write_all(&self.reserved)?;
-        out.write_all(&self.row_group_count.to_le_bytes())?;
 
         Ok(())
     }
@@ -364,24 +361,19 @@ impl Header {
         let mut reserved = [0u8; 2];
         input.read_exact(&mut reserved)?;
 
-        let mut count_buf = [0u8; 8];
-        input.read_exact(&mut count_buf)?;
-        let row_group_count = u64::from_le_bytes(count_buf);
-
         Ok(Header {
             magic_bytes,
             version,
             reserved,
-            row_group_count,
         })
     }
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Trailer {
-    footer_offset: u64,
-    footer_len: u32,
-    magic_bytes: [u8; 4],
+    pub footer_offset: u64,
+    pub footer_len: u32,
+    pub magic_bytes: [u8; 4],
 }
 
 impl Trailer {
@@ -432,10 +424,10 @@ impl Trailer {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Footer {
-    total_rows: u64,
-    row_group_size: u32,
-    schemas: Vec<ColumnSchema>,
-    row_groups: Vec<RowGroupMetadata>,
+    pub total_rows: u64,
+    pub row_group_size: u32,
+    pub schemas: Vec<ColumnSchema>,
+    pub row_groups: Vec<RowGroupMetadata>,
 }
 
 impl Footer {
@@ -502,7 +494,7 @@ mod tests {
 
     #[test]
     fn test_format_round_trip() {
-        let header = Header::new(1);
+        let header = Header::new();
         let footer = Footer {
             total_rows: 8192,
             row_group_size: 8192,
@@ -528,10 +520,10 @@ mod tests {
             }],
         };
 
-        // Assert: Header equals 16 bytes.
+        // Assert: Header equals 8 bytes.
         let mut buf = Vec::new();
         header.write_to(&mut buf).unwrap();
-        assert_eq!(buf.len(), 16);
+        assert_eq!(buf.len(), 8);
 
         let footer_offset = buf.len() as u64;
         footer.write_to(&mut buf).unwrap();
