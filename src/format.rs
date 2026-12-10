@@ -1,4 +1,5 @@
 use std::io::{self, Read, Write};
+use std::cmp::Ordering;
 
 pub const HEADER_MAGIC_BYTES: &[u8; 5] = b"DBWIZ";
 pub const TRAILER_MAGIC_BYTES: &[u8; 4] = b"DBWZ";
@@ -154,6 +155,18 @@ impl ScalarValue {
     }
 }
 
+impl PartialOrd for ScalarValue {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        match (self, other) {
+            (ScalarValue::Int32(a), ScalarValue::Int32(b)) => a.partial_cmp(b),
+            (ScalarValue::Int64(a), ScalarValue::Int64(b)) => a.partial_cmp(b),
+            (ScalarValue::Float64(a), ScalarValue::Float64(b)) => a.partial_cmp(b),
+            (ScalarValue::Utf8(a), ScalarValue::Utf8(b)) => a.partial_cmp(b),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ColumnSchema {
     pub name: String,
@@ -200,6 +213,16 @@ impl ColumnSchema {
     }
 }
 
+pub enum Predicate {
+    Eq(usize, ScalarValue),
+    Gt(usize, ScalarValue),
+    Ge(usize, ScalarValue),
+    Lt(usize, ScalarValue),
+    Le(usize, ScalarValue),
+    Between(usize, ScalarValue, ScalarValue),
+}
+
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct ZoneMap {
     pub min: ScalarValue,
@@ -224,6 +247,36 @@ impl ZoneMap {
             min,
             max
         })
+    }
+
+    pub fn might_match(&self, pred: &Predicate) -> bool {
+        // If min or max is Null, no non-null predicate can match
+        if matches!(self.min, ScalarValue::Null) || matches!(self.max, ScalarValue::Null) {
+            return false;
+        };
+
+        match pred {
+            Predicate::Eq(_, val) => {
+                matches!(self.min.partial_cmp(val), Some(Ordering::Less | Ordering::Equal))
+                    && matches!(self.max.partial_cmp(val), Some(Ordering::Greater | Ordering::Equal))
+            }
+            Predicate::Gt(_, val) => {
+                matches!(self.max.partial_cmp(val), Some(Ordering::Greater))
+            }
+            Predicate::Ge(_, val) => {
+                matches!(self.max.partial_cmp(val), Some(Ordering::Greater | Ordering::Equal))
+            }
+            Predicate::Lt(_, val) => {
+                matches!(self.min.partial_cmp(val), Some(Ordering::Less))
+            }
+            Predicate::Le(_, val) => {
+                matches!(self.min.partial_cmp(val), Some(Ordering::Less | Ordering::Equal))
+            }
+            Predicate::Between(_, low, high) => {
+                matches!(self.max.partial_cmp(low), Some(Ordering::Greater | Ordering::Equal))
+                    && matches!(self.min.partial_cmp(high), Some(Ordering::Less | Ordering::Equal))
+            }
+        }
     }
 }
 
